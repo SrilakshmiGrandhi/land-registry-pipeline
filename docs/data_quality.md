@@ -1,5 +1,7 @@
 # Data quality findings: 2025 Price Paid Data
 
+**The 2025 file loaded completely (1,004,363 sales, nothing lost or duplicated). A few values are missing or unusual; each has a rule for how it's handled, and nothing is deleted. March 2025 sales nearly doubled because of a stamp duty deadline.**
+
 | Check | Result | Action |
 |---|---|---|
 | Row count vs source file | 1,004,363 rows loaded; source file 1,004,363 lines (`wc -l`) | Reconcile on every load |
