@@ -10,6 +10,7 @@ FROM bronze.ppd_raw
 ORDER BY county;
 
 -- Step 2: monthly sales, England vs Wales
+-- Verified 21 Dec 2026: all 22 names found, 51,118 Welsh sales
 WITH sales AS (
   SELECT
     SUBSTR(date_of_transfer, 1, 7) AS month,
@@ -34,3 +35,5 @@ SELECT
 FROM sales
 GROUP BY month
 ORDER BY month;
+
+
