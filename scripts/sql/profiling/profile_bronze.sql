@@ -24,7 +24,7 @@ SELECT
   COUNTIF(SAFE_CAST(price AS INT64) IS NULL) AS unparseable
 FROM bronze.ppd_raw;
 
--- 4. Missing values: true NULLs vs empty strings
+-- 4. Missing values (postcode checked for NULL vs empty separately),
 SELECT
   COUNT(*)                                       AS total_rows,
   COUNTIF(postcode IS NULL)                      AS postcode_true_null,
@@ -40,7 +40,7 @@ SELECT transaction_id, date_of_transfer, postcode
 FROM bronze.ppd_raw
 LIMIT 5;
 
--- 6. Row count and uniqueness (compare total_rows with `wc -l` on the source file)
+-- 6. Row count and uniqueness (The file has no header row; wc -l = 1,004,363 = total_rows)
 SELECT
   COUNT(*)                        AS total_rows,
   COUNT(DISTINCT transaction_id)  AS distinct_ids
@@ -66,7 +66,7 @@ SELECT
   COUNTIF(EXTRACT(YEAR FROM transfer_date) != 2025)                         AS outside_2025
 FROM d;
 
--- 9. Column alignment: postcodes sit next to sensible districts
+-- 9. Column alignment: Visual check: sample rows to confirm columns line up
 SELECT postcode, district, property_type, ppd_category
 FROM bronze.ppd_raw
 WHERE NULLIF(TRIM(postcode), '') IS NOT NULL
@@ -88,3 +88,36 @@ SELECT price, date_of_transfer, property_type, ppd_category, town_city, district
 FROM bronze.ppd_raw
 ORDER BY SAFE_CAST(price AS INT64) DESC
 LIMIT 5;
+
+-- 12. Do the price outliers overlap with category B?
+-- Result (21 Dec 2026): over £5m 452 A / 1,739 B; under £10k 8 A / 2,906 B
+SELECT
+  ppd_category,
+  COUNTIF(SAFE_CAST(price AS INT64) > 5000000) AS over_5m,
+  COUNTIF(SAFE_CAST(price AS INT64) < 10000)   AS under_10k
+FROM bronze.ppd_raw
+GROUP BY ppd_category;
+
+-- 13. Rows that look the same: real duplicates or different properties?
+-- Result: 4 look-alike rows (same postcode, date, £1) = 4 IDs, 4 different flats. Not duplicates
+SELECT postcode, date_of_transfer, price,
+       COUNT(*) AS rows_found,
+       COUNT(DISTINCT transaction_id) AS distinct_ids,
+       COUNT(DISTINCT CONCAT(IFNULL(saon, ''), '|', paon)) AS distinct_addresses
+FROM bronze.ppd_raw
+WHERE ppd_category = 'A' AND SAFE_CAST(price AS INT64) < 10000
+GROUP BY postcode, date_of_transfer, price
+HAVING COUNT(*) > 1;
+
+-- 14. January count, checked directly (was first derived from the other months)
+-- Result: 69,584
+SELECT COUNT(*) AS jan_sales
+FROM bronze.ppd_raw
+WHERE date_of_transfer LIKE '2025-01%';
+
+-- 15. Tenure and new-build codes
+-- Result: only F/L and Y/N; F-N 724,573, F-Y 57,786, L-N 205,580, L-Y 16,424
+SELECT duration, old_new, COUNT(*) AS sales
+FROM bronze.ppd_raw
+GROUP BY duration, old_new
+ORDER BY duration, old_new;
